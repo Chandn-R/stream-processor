@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package processor.v1;
+
+option go_package = "github.com/Chandn-R/stream-processor/api/proto/processor/v1;processorpb";
+
+// FileChunk represents a chunk of file being uploaded
+// Contains binary data and metadata for tracking upload progress
+message FileChunk {
+    
+    bytes data = 1;             // Binary data of the chunk
+    int32 chunk_number = 2;     // ChunkNumber indicates which chunk this is (1-indexed)protoc --go_out=. --go_opt=module=github.com/Chandn-R/stream-processor --go-grpc_out=. --go-grpc_opt=module=github.com/Chandn-R/stream-processor api/proto/processor/v1/processor.proto
+    int32 total_chunks = 3;     // Total number of chunks in this file (for progress calculation)
+    string file_name = 4;       // original file name
+    string file_id = 5;         // Unique file identifier (e.g., "file-123-abc")
+}
+
+// ProcessingUpdate represents progress/status updates from server
+message ProcessingUpdate {
+    int32 progress_percent = 1;       // Current progress as percentage (0-100)
+    string status = 2;                // Current status (e.g., "uploading", "processing", "completed", "failed") 
+    string error_message = 3;         // Error message if something went wrong (empty if no error)
+    repeated string output_urls = 4;  // Output file URLs after processing (empty during processing)
+
+}
+
+// FileMetadata represents metadata stored in PostgreSQL
+// Tracks file information and processing status
+message FileMetadata {
+    string file_id = 1;             // Unique file identifier
+    string filename = 2;            // Original filename (e.g., "video.mp4")
+    int64 file_size = 3;            // File size in bytes
+    string file_type = 4;           // File type (e.g., "video", "image", "document")
+    string mime_type = 5;           // MIME type (e.g., "video/mp4", "image/jpeg")
+    string status = 6;              // Current status (e.g., "pending", "processing", "completed", "failed")
+    int64 created_at_unix = 7;      // When file was uploaded (Unix timestamp in seconds)
+    int64 completed_at_unix = 8;    // When processing completed (Unix timestamp in seconds)
+
+}
+
+// ProcessFile RPC service definition
+// Client streams FileChunk, Server streams ProcessingUpdate
+service FileProcessor {
+    rpc ProcessFile(stream FileChunk) returns (stream ProcessingUpdate);
+}
