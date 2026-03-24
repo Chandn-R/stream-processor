@@ -21,6 +21,7 @@ message ProcessingUpdate {
     string status = 2;                // Current status (e.g., "uploading", "processing", "completed", "failed") 
     string error_message = 3;         // Error message if something went wrong (empty if no error)
     repeated string output_urls = 4;  // Output file URLs after processing (empty during processing)
+    string file_id = 5;               // Server sends file_id to client!
 
 }
 

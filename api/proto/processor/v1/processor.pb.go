@@ -106,6 +106,7 @@ type ProcessingUpdate struct {
 	Status          string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`                                           // Current status (e.g., "uploading", "processing", "completed", "failed")
 	ErrorMessage    string                 `protobuf:"bytes,3,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`           // Error message if something went wrong (empty if no error)
 	OutputUrls      []string               `protobuf:"bytes,4,rep,name=output_urls,json=outputUrls,proto3" json:"output_urls,omitempty"`                 // Output file URLs after processing (empty during processing)
+	FileId          string                 `protobuf:"bytes,5,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`                             // Server sends file_id to client!
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -166,6 +167,13 @@ func (x *ProcessingUpdate) GetOutputUrls() []string {
 		return x.OutputUrls
 	}
 	return nil
+}
+
+func (x *ProcessingUpdate) GetFileId() string {
+	if x != nil {
+		return x.FileId
+	}
+	return ""
 }
 
 // FileMetadata represents metadata stored in PostgreSQL
@@ -280,13 +288,14 @@ const file_api_proto_processor_v1_processor_proto_rawDesc = "" +
 	"\fchunk_number\x18\x02 \x01(\x05R\vchunkNumber\x12!\n" +
 	"\ftotal_chunks\x18\x03 \x01(\x05R\vtotalChunks\x12\x1b\n" +
 	"\tfile_name\x18\x04 \x01(\tR\bfileName\x12\x17\n" +
-	"\afile_id\x18\x05 \x01(\tR\x06fileId\"\x9b\x01\n" +
+	"\afile_id\x18\x05 \x01(\tR\x06fileId\"\xb4\x01\n" +
 	"\x10ProcessingUpdate\x12)\n" +
 	"\x10progress_percent\x18\x01 \x01(\x05R\x0fprogressPercent\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12#\n" +
 	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage\x12\x1f\n" +
 	"\voutput_urls\x18\x04 \x03(\tR\n" +
-	"outputUrls\"\x86\x02\n" +
+	"outputUrls\x12\x17\n" +
+	"\afile_id\x18\x05 \x01(\tR\x06fileId\"\x86\x02\n" +
 	"\fFileMetadata\x12\x17\n" +
 	"\afile_id\x18\x01 \x01(\tR\x06fileId\x12\x1a\n" +
 	"\bfilename\x18\x02 \x01(\tR\bfilename\x12\x1b\n" +
