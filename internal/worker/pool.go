@@ -27,7 +27,7 @@ type Pool struct {
 	maxWorkers    int
 	activeWorkers int
 	queue         *queue.Queue
-	checkpointMgr *checkpoint.Manager
+	checkpointStore *checkpoint.Store
 	ctx           context.Context
 	cancel        context.CancelFunc
 	mu            sync.Mutex
@@ -35,12 +35,12 @@ type Pool struct {
 }
 
 // NewPool creates a new worker pool with the given capacity.
-func NewPool(maxWorkers int, jobQueue *queue.Queue, checkpointMgr *checkpoint.Manager) *Pool {
+func NewPool(maxWorkers int, jobQueue *queue.Queue, checkpointMgr *checkpoint.Store) *Pool {
 	return &Pool{
 		maxWorkers:    maxWorkers,
 		activeWorkers: 0,
 		queue:         jobQueue,
-		checkpointMgr: checkpointMgr,
+		checkpointStore: checkpointMgr,
 	}
 }
 
