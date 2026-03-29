@@ -24,12 +24,15 @@ const (
 // FileChunk represents a chunk of file being uploaded
 // Contains binary data and metadata for tracking upload progress
 type FileChunk struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Data          []byte                 `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`                                   // Binary data of the chunk
-	ChunkNumber   int32                  `protobuf:"varint,2,opt,name=chunk_number,json=chunkNumber,proto3" json:"chunk_number,omitempty"` // ChunkNumber indicates which chunk this is (1-indexed)protoc --go_out=. --go_opt=module=github.com/Chandn-R/stream-processor --go-grpc_out=. --go-grpc_opt=module=github.com/Chandn-R/stream-processor api/proto/processor/v1/processor.proto
-	TotalChunks   int32                  `protobuf:"varint,3,opt,name=total_chunks,json=totalChunks,proto3" json:"total_chunks,omitempty"` // Total number of chunks in this file (for progress calculation)
-	FileName      string                 `protobuf:"bytes,4,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"`           // original file name
-	FileId        string                 `protobuf:"bytes,5,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`                 // Unique file identifier (e.g., "file-123-abc")
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	FileId      string                 `protobuf:"bytes,1,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`                 // Unique file identifier
+	Data        []byte                 `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`                                   // Binary data of the chunk
+	ChunkNumber int64                  `protobuf:"varint,3,opt,name=chunk_number,json=chunkNumber,proto3" json:"chunk_number,omitempty"` // ChunkNumber indicates which chunk this is (1-indexed)protoc --go_out=. --go_opt=module=github.com/Chandn-R/stream-processor --go-grpc_out=. --go-grpc_opt=module=github.com/Chandn-R/stream-processor api/proto/processor/v1/processor.proto
+	Offset      int64                  `protobuf:"varint,4,opt,name=offset,proto3" json:"offset,omitempty"`                              // byte position to start writing
+	// Metadata - Client should only send these in the first chunk
+	FileName      string `protobuf:"bytes,5,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"`                   // original file name
+	TotalChunks   int64  `protobuf:"varint,6,opt,name=total_chunks,json=totalChunks,proto3" json:"total_chunks,omitempty"`         // Total number of chunks in this file (for progress calculation)
+	TotalFileSize int64  `protobuf:"varint,7,opt,name=total_file_size,json=totalFileSize,proto3" json:"total_file_size,omitempty"` // pre-allocation of file size
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -64,6 +67,13 @@ func (*FileChunk) Descriptor() ([]byte, []int) {
 	return file_api_proto_processor_v1_processor_proto_rawDescGZIP(), []int{0}
 }
 
+func (x *FileChunk) GetFileId() string {
+	if x != nil {
+		return x.FileId
+	}
+	return ""
+}
+
 func (x *FileChunk) GetData() []byte {
 	if x != nil {
 		return x.Data
@@ -71,16 +81,16 @@ func (x *FileChunk) GetData() []byte {
 	return nil
 }
 
-func (x *FileChunk) GetChunkNumber() int32 {
+func (x *FileChunk) GetChunkNumber() int64 {
 	if x != nil {
 		return x.ChunkNumber
 	}
 	return 0
 }
 
-func (x *FileChunk) GetTotalChunks() int32 {
+func (x *FileChunk) GetOffset() int64 {
 	if x != nil {
-		return x.TotalChunks
+		return x.Offset
 	}
 	return 0
 }
@@ -92,11 +102,18 @@ func (x *FileChunk) GetFileName() string {
 	return ""
 }
 
-func (x *FileChunk) GetFileId() string {
+func (x *FileChunk) GetTotalChunks() int64 {
 	if x != nil {
-		return x.FileId
+		return x.TotalChunks
 	}
-	return ""
+	return 0
+}
+
+func (x *FileChunk) GetTotalFileSize() int64 {
+	if x != nil {
+		return x.TotalFileSize
+	}
+	return 0
 }
 
 // ProcessingUpdate represents progress/status updates from server
@@ -282,13 +299,15 @@ var File_api_proto_processor_v1_processor_proto protoreflect.FileDescriptor
 
 const file_api_proto_processor_v1_processor_proto_rawDesc = "" +
 	"\n" +
-	"&api/proto/processor/v1/processor.proto\x12\fprocessor.v1\"\x9b\x01\n" +
-	"\tFileChunk\x12\x12\n" +
-	"\x04data\x18\x01 \x01(\fR\x04data\x12!\n" +
-	"\fchunk_number\x18\x02 \x01(\x05R\vchunkNumber\x12!\n" +
-	"\ftotal_chunks\x18\x03 \x01(\x05R\vtotalChunks\x12\x1b\n" +
-	"\tfile_name\x18\x04 \x01(\tR\bfileName\x12\x17\n" +
-	"\afile_id\x18\x05 \x01(\tR\x06fileId\"\xb4\x01\n" +
+	"&api/proto/processor/v1/processor.proto\x12\fprocessor.v1\"\xdb\x01\n" +
+	"\tFileChunk\x12\x17\n" +
+	"\afile_id\x18\x01 \x01(\tR\x06fileId\x12\x12\n" +
+	"\x04data\x18\x02 \x01(\fR\x04data\x12!\n" +
+	"\fchunk_number\x18\x03 \x01(\x03R\vchunkNumber\x12\x16\n" +
+	"\x06offset\x18\x04 \x01(\x03R\x06offset\x12\x1b\n" +
+	"\tfile_name\x18\x05 \x01(\tR\bfileName\x12!\n" +
+	"\ftotal_chunks\x18\x06 \x01(\x03R\vtotalChunks\x12&\n" +
+	"\x0ftotal_file_size\x18\a \x01(\x03R\rtotalFileSize\"\xb4\x01\n" +
 	"\x10ProcessingUpdate\x12)\n" +
 	"\x10progress_percent\x18\x01 \x01(\x05R\x0fprogressPercent\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12#\n" +
