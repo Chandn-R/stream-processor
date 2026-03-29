@@ -18,10 +18,10 @@ type Checkpoint struct {
 	Progress int `json:"progress"`
 
 	// LastCompletedStep is the last processing step that completed successfully.
-	LastCompletedStep string `json:"last_completed_step"`
+	LastSavedChunk int `json:"last_saved_chunk"`
 
 	// CompletedItems is a list of items that have been processed.
-	CompletedItems []string `json:"completed_items"`
+	TotalChunks int `json:"total_chunks"`
 
 	// SavedAt is the time when this checkpoint was saved.
 	SavedAt time.Time `json:"saved_at"`
@@ -29,20 +29,21 @@ type Checkpoint struct {
 
 // Manager handles checkpoint operations with Redis.
 // It saves and loads processing state for job resumption.
-type Manager struct {
+type Store struct {
 	client *redis.Client
 }
 
 // NewManager creates a new checkpoint manager.
 // redisClient should be an active Redis connection.
-func NewManager(redisClient *redis.Client) *Manager {
-	return &Manager{
+func NewStore(redisClient *redis.Client) *Store {
+	return &Store{
 		client: redisClient,
 	}
 }
 
 // SaveCheckpoint saves the checkpoint state to Redis.
-func (m *Manager) SaveCheckpoint(ctx context.Context, fileID string, cp *Checkpoint) error {
+func (m *Store) SaveCheckpoint(ctx context.Context, fileID string, cp *Checkpoint) error {
+	key := m.CheckpointKey(fileID)
 	cp.SavedAt = time.Now()
 
 	jsonData, err := json.Marshal(cp)
@@ -50,18 +51,18 @@ func (m *Manager) SaveCheckpoint(ctx context.Context, fileID string, cp *Checkpo
 		return fmt.Errorf("failed to marshal checkpoint: %w", err)
 	}
 
-	key := m.checkpointKey(fileID)
 	err = m.client.Set(ctx, key, jsonData, 24*time.Hour).Err()
 	if err != nil {
-		return fmt.Errorf("failed to save checkpoint: %w", err)
+		return fmt.Errorf("failed to create checkpoint: %w", err)
 	}
 
 	return nil
 }
 
 // LoadCheckpoint loads the checkpoint state from Redis.
-func (m *Manager) LoadCheckpoint(ctx context.Context, fileID string) (*Checkpoint, error) {
-	key := m.checkpointKey(fileID)
+func (m *Store) GetCheckpoint(ctx context.Context, fileID string) (*Checkpoint, error) {
+	key := m.CheckpointKey(fileID)
+
 	checkpoint, err := m.client.Get(ctx, key).Result()
 	if err == redis.Nil {
 		return nil, fmt.Errorf("checkpoint not found")
@@ -81,20 +82,27 @@ func (m *Manager) LoadCheckpoint(ctx context.Context, fileID string) (*Checkpoin
 
 // UpdateProgress updates only the progress percentage in Redis.
 // This is faster than saving the entire checkpoint.
-func (m *Manager) UpdateProgress(ctx context.Context, fileID string, progress int) error {
-	cp, err := m.LoadCheckpoint(ctx, fileID)
+func (m *Store) UpdateCheckpointProgress(ctx context.Context, fileID string, progress, lastSavedChunk int) error {
+	cp, err := m.GetCheckpoint(ctx, fileID)
 	if err != nil {
 		return err
 	}
 
+	if cp.LastSavedChunk >= lastSavedChunk {
+		return nil
+	}
+
+	cp.LastSavedChunk = lastSavedChunk
 	cp.Progress = progress
+
 	return m.SaveCheckpoint(ctx, fileID, cp)
 }
 
 // DeleteCheckpoint removes the checkpoint from Redis.
 // Called after job completes successfully.
-func (m *Manager) DeleteCheckpoint(ctx context.Context, fileID string) error {
-	key := m.checkpointKey(fileID)
+func (m *Store) DeleteCheckpoint(ctx context.Context, fileID string) error {
+	key := m.CheckpointKey(fileID)
+
 	err := m.client.Del(ctx, key).Err()
 	if err != nil {
 		return fmt.Errorf("failed to delete checkpoint: %w", err)
@@ -104,8 +112,8 @@ func (m *Manager) DeleteCheckpoint(ctx context.Context, fileID string) error {
 
 // CheckpointExists checks if a checkpoint exists for the given fileID.
 // Useful for determining if a job can be resumed.
-func (m *Manager) CheckpointExists(ctx context.Context, fileID string) (bool, error) {
-	key := m.checkpointKey(fileID)
+func (m *Store) HasCheckpoint(ctx context.Context, fileID string) (bool, error) {
+	key := m.CheckpointKey(fileID)
 	val, err := m.client.Exists(ctx, key).Result()
 	if err != nil {
 		return false, fmt.Errorf("failed to check checkpoint: %w", err)
@@ -113,7 +121,6 @@ func (m *Manager) CheckpointExists(ctx context.Context, fileID string) (bool, er
 	return val == 1, nil
 }
 
-// checkpointKey generates the Redis key for a checkpoint.
-func (m *Manager) checkpointKey(fileID string) string {
-	return fmt.Sprintf("checkpoint:%s", fileID)
+func (m *Store) CheckpointKey(fileID string) string {
+	return "upload:" + fileID
 }
